@@ -32,6 +32,12 @@ npm test
 | `src/format.js` | Currencies, languages and number formatting |
 | `src/App.jsx` | Page layout |
 
+## Year 1 investment, ROI and payback
+
+- Year 1 investment = PoC (2 phases) + annual deployment.
+- Year 1 ROI = (total annual benefit - year 1 investment) / year 1 investment.
+- Payback counts the PoC plus deployment, paid at the start of each year.
+
 ## 5-year NPV and discount rate
 
 Choosing a country fills in a suggested discount rate, which can be overwritten. Choosing a local currency also selects a matching country. NPV is the discounted net benefit of years 1 to 5 minus the PoC investment.
