@@ -1,0 +1,13 @@
+@import 'tailwindcss';
+
+@layer base {
+  *,
+  ::before,
+  ::after {
+    border-color: var(--color-gray-200);
+  }
+
+  body {
+    background: var(--color-gray-50);
+  }
+}

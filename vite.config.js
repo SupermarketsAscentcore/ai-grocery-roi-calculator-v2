@@ -1,10 +1,9 @@
-import { defineConfig } from 'vite'
-import react from '@vitejs/plugin-react'
+import tailwindcss from '@tailwindcss/vite';
+import react from '@vitejs/plugin-react';
+import { defineConfig } from 'vite';
 
 export default defineConfig({
-  plugins: [react()],
-  base: '/ai-grocery-roi-calculator-v2/',
-  build: {
-    outDir: 'dist',
-  },
-})
+  plugins: [react(), tailwindcss()],
+  // Relative paths, so the site works under any repository name.
+  base: './',
+});

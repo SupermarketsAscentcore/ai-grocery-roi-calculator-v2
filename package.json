@@ -1,25 +1,27 @@
 {
   "name": "ai-grocery-roi-calculator",
-  "version": "1.0.0",
-  "description": "Multi-language ROI Calculator for AI-Powered Grocery Management",
+  "version": "3.0.0",
+  "private": true,
+  "description": "Multi-language, multi-currency ROI calculator for AI-powered grocery management",
   "type": "module",
+  "engines": {
+    "node": ">=22.12"
+  },
   "scripts": {
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "deploy": "npm run build && gh-pages -d dist"
+    "test": "node --test"
   },
   "dependencies": {
-    "react": "^18.2.0",
-    "react-dom": "^18.2.0",
-    "lucide-react": "^0.263.1"
+    "lucide-react": "^1.94.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
   },
   "devDependencies": {
-    "@types/react": "^18.2.15",
-    "@types/react-dom": "^18.2.7",
-    "@vitejs/plugin-react": "^4.0.3",
-    "gh-pages": "^6.0.0",
-    "vite": "^4.4.5"
-  },
-  "homepage": "https://ThomasOberlin.github.io/ai-grocery-roi-calculator"
+    "@tailwindcss/vite": "^4.3.5",
+    "@vitejs/plugin-react": "^6.3.1",
+    "tailwindcss": "^4.3.5",
+    "vite": "^8.4.4"
+  }
 }
