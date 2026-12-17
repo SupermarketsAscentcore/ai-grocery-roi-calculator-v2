@@ -10,7 +10,7 @@ const near = (actual, expected) => assert.ok(Math.abs(actual - expected) < 0.01,
 // A small, round example: 10M of perishables, all in one category.
 const inputs = {
   ...defaultInputs, grossRevenue: 10, perishablePercentage: 100, numberOfStores: 1,
-  wasteReductionRate: 50, targetDiscount: 30, laborSavingsPerStore: 0, stockoutReductionRate: 0,
+  wasteReductionRate: 50, targetDiscount: 30, laborSavingsPerStore: 0, stockoutRecovery: 0,
 };
 const none = { share: 0, cost: 60, waste: 0, returned: 0, lastDays: 0, discount: 0 };
 const onlyMeat = (meat) => ({ produce: none, dairy: none, other: none, meat: { share: 100, cost: 60, returned: 0, ...meat } });
@@ -34,7 +34,7 @@ test('waste above the near-expiry share does not create negative discounts', () 
 });
 
 test('recovered stockouts count as gross profit', () => {
-  const r = calculate({ ...inputs, stockoutReductionRate: 2 }, onlyMeat({ waste: 0, lastDays: 0, discount: 0 }));
+  const r = calculate({ ...inputs, salesLostToStockouts: 4, stockoutRecovery: 50 }, onlyMeat({ waste: 0, lastDays: 0, discount: 0 }));
   near(r.stockoutReduction, 80_000); // 200K of sales at 40% margin
 });
 
@@ -60,7 +60,7 @@ test('default inputs give the expected results', () => {
   near(r.perishableRevenue, 480_000_000);
   near(r.shareTotal, 100);
   near(r.laborSavings, 1_000_000);
-  near(r.stockoutReduction, 3_840_000);
+  near(r.stockoutReduction, 3_744_000); // 480M x 3.9% x 50% x 40% margin
   near(r.wasteLoss, 10_019_520);
   // Produce has no returns, the other categories 50%.
   near(r.hiddenLoss, (10_019_520 - 1_866_240) / 2);
@@ -71,7 +71,7 @@ test('default inputs give the expected results', () => {
 const fixedBenefit = (thousands, extra = {}) =>
   calculate({
     ...defaultInputs, grossRevenue: 50, numberOfStores: 1, wasteReductionRate: 0, targetDiscount: 100,
-    stockoutReductionRate: 0, deploymentPerStore: 0, pocMonths: 0, rolloutMonths: 1, laborSavingsPerStore: thousands, ...extra,
+    stockoutRecovery: 0, deploymentPerStore: 0, pocMonths: 0, rolloutMonths: 1, laborSavingsPerStore: thousands, ...extra,
   });
 
 test('NPV discounts yearly benefits and counts deployment once', () => {
