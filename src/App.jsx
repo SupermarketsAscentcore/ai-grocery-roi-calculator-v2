@@ -256,8 +256,10 @@ export default function App() {
                 <Field tone="blue" label={t.targetDiscount} step="1" min="0" max="100" {...bind('targetDiscount')} />
                 <Field tone="blue" label={t.supplierRecovery} step="5" min="0" max="100" {...bind('supplierRecovery')} />
                 <Field tone="blue" label={`${t.laborSavingsPerStore} (K)`} step="1" {...bind('laborSavingsPerStore')} />
-                <Field tone="blue" label={t.stockoutReduction} step="0.1" {...bind('stockoutReductionRate')} />
+                <Field tone="blue" label={t.salesLostToStockouts} step="0.1" min="0" max="100" {...bind('salesLostToStockouts')} />
+                <Field tone="blue" label={t.stockoutRecovery} step="5" min="0" max="100" {...bind('stockoutRecovery')} />
               </div>
+              <p className="mt-3 text-xs text-blue-700">{t.stockoutNote}</p>
             </div>
 
             <div className="rounded-lg bg-green-50 p-4">
