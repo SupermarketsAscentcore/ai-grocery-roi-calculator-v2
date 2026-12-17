@@ -31,7 +31,11 @@ export const defaultInputs = {
   targetDiscount: 30,
   supplierRecovery: 50,
   laborSavingsPerStore: 25,
-  stockoutReductionRate: 2,
+  // Sales lost to stockouts: 3.9% worldwide average (Gruen, Corsten, Bharadwaj, 2002).
+  salesLostToStockouts: 3.9,
+  // Share won back: median of three published results (20%, 50%, 63%).
+  // McKinsey reports reductions of up to 65% (2022) and up to 80% (2016).
+  stockoutRecovery: 50,
   pocCostPerPhase: 75,
   annualDeploymentCost: 200, // central platform, the same for any number of stores
   deploymentPerStore: 2, // placeholder until real pricing is set
@@ -110,7 +114,8 @@ export function calculate(rawInputs, rawCategories = defaultCategories) {
   const discountSavings = sum('discountSavings');
   const laborSavings = i.laborSavingsPerStore * 1000 * i.numberOfStores;
   // Recovered sales count as gross profit, not as full sales value.
-  const stockoutReduction = sum('grossProfit') * (i.stockoutReductionRate / 100);
+  const stockoutReduction = 
+    sum('grossProfit') * (i.salesLostToStockouts / 100) * (i.stockoutRecovery / 100);
 
   const totalAnnualBenefit =
     wasteReductionSavings + discountSavings + laborSavings + stockoutReduction;
