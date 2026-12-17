@@ -35,6 +35,8 @@ export const defaultInputs = {
   pocCostPerPhase: 75,
   annualDeploymentCost: 200, // central platform, the same for any number of stores
   deploymentPerStore: 2, // placeholder until real pricing is set
+  pocMonths: 2,
+  rolloutMonths: 10,
   discountRate: suggestedRate('US'),
 };
 
@@ -117,25 +119,50 @@ export function calculate(rawInputs, rawCategories = defaultCategories) {
   const netAnnualBenefit = totalAnnualBenefit - annualDeploymentCost;
 
   const totalPocInvestment = i.pocCostPerPhase * 1000 * POC_PHASES;
-  // Everything the customer spends in the first year: PoC plus deployment.
-  const yearOneInvestment = totalPocInvestment + annualDeploymentCost;
-  const roi = ratio(totalAnnualBenefit - yearOneInvestment, yearOneInvestment);
   const improvement = ratio(netAnnualBenefit, currentNetProfit);
 
-  // Payback: PoC is paid at the start, deployment at the start of every year.
-  // It falls in the first year whose running benefit covers all costs so far.
-  let paybackMonths = null; // null = never pays back
-  if (netAnnualBenefit > 0) {
-    const paybackYear = Math.max(1, Math.ceil(totalPocInvestment / netAnnualBenefit));
-    const costsToDate = totalPocInvestment + annualDeploymentCost * paybackYear;
-    paybackMonths = costsToDate / (totalAnnualBenefit / 12);
+  // Month by month: the PoC is paid in month 1, then stores go live evenly.
+  // A store brings savings and costs its own fee from the month it goes live.
+  // The central cost runs from month 1. No savings are counted for PoC stores.
+  const pocMonths = Math.max(Math.round(i.pocMonths), 0);
+  const rolloutMonths = Math.max(Math.round(i.rolloutMonths), 1);
+  const storesLive = (month) => {
+    const step = Math.min(Math.max(month - pocMonths, 0), rolloutMonths);
+    return Math.max(Math.ceil((i.numberOfStores * step) / rolloutMonths - 1e-9), 0);
+  };
+  let cumulative = 0;
+  const monthly = (month) => {
+    const stores = storesLive(month);
+    const share = i.numberOfStores > 0 ? stores / i.numberOfStores : 0;
+    const savings = (totalAnnualBenefit / 12) * share;
+    const deployment = ((i.annualDeploymentCost + i.deploymentPerStore * stores) * 1000) / 12;
+    const cost = deployment + (month === 1 ? totalPocInvestment : 0);
+    cumulative += savings - cost;
+    return { month, stores, isPoc: month <= pocMonths, savings, deployment, cost, cumulative };
+  };
+  const schedule = Array.from({ length: YEARS * 12 }, (_, index) => monthly(index + 1));
+  const yearOne = schedule.slice(0, 12);
+  const add = (months, field) => months.reduce((total, month) => total + month[field], 0);
+
+  const yearOneSavings = add(yearOne, 'savings');
+  const yearOneDeployment = add(yearOne, 'deployment');
+  const yearOneInvestment = totalPocInvestment + yearOneDeployment;
+  const roi = ratio(yearOneSavings - yearOneInvestment, yearOneInvestment);
+
+  // First month in which savings so far cover costs so far. null = never pays back.
+  let paybackMonths = schedule.find((m) => m.cumulative >= 0)?.month ?? null;
+  if (netAnnualBenefit <= 0 || i.numberOfStores <= 0) paybackMonths = null;
+  else if (paybackMonths === null && schedule.at(-1).stores >= i.numberOfStores) {
+    paybackMonths = YEARS * 12 + Math.ceil(-schedule.at(-1).cumulative / (netAnnualBenefit / 12));
   }
 
-  // PoC is paid up front; each year's net benefit (already after deployment
-  // cost) arrives at year end and is discounted back to today.
+  // PoC is paid up front; each year's net benefit arrives at year end.
   const rate = Math.max(i.discountRate, 0) / 100;
   let fiveYearNPV = -totalPocInvestment;
-  for (let year = 1; year <= YEARS; year++) fiveYearNPV += netAnnualBenefit / (1 + rate) ** year;
+  for (let year = 1; year <= YEARS; year++) {
+    const months = schedule.slice((year - 1) * 12, year * 12);
+    fiveYearNPV += (add(months, 'savings') - add(months, 'deployment')) / (1 + rate) ** year;
+  }
 
   return {
     grossRevenueValue,
@@ -155,6 +182,9 @@ export function calculate(rawInputs, rawCategories = defaultCategories) {
     annualDeploymentCost,
     netAnnualBenefit,
     totalPocInvestment,
+    yearOne,
+    yearOneSavings,
+    yearOneDeployment,
     yearOneInvestment,
     paybackMonths,
     roiYear1: roi === null ? null : roi * 100,

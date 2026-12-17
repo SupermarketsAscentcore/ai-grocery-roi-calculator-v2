@@ -130,16 +130,16 @@ export default function App() {
   });
 
   const paysBack = r.paybackMonths !== null;
-  const underOneMonth = paysBack && r.paybackMonths > 0 && r.paybackMonths < 1;
-  const months = `${Math.round(r.paybackMonths)} ${t.months}`;
-  const paybackShort = !paysBack ? t.notAvailable : underOneMonth ? `<1 ${t.months}` : months;
+  const paybackText = paysBack
+    ? `${r.paybackMonths} ${r.paybackMonths === 1 ? t.month : t.months}`
+    : t.notAvailable;
 
   const summary = paysBack
     ? t.executiveSummaryText
         .replace('{investment}', () => money(r.yearOneInvestment))
         .replace('{benefit}', () => money(r.netAnnualBenefit))
         .replace('{improvement}', () => improvement)
-        .replace('{payback}', () => (underOneMonth ? t.lessThanOneMonth : months))
+        .replace('{payback}', () => paybackText)
     : t.noPaybackText;
 
   return (
@@ -268,6 +268,8 @@ export default function App() {
                 </div>
                 <Field tone="green" label={`${t.annualDeployment} (K)`} step="10" min="0" {...bind('annualDeploymentCost')} />
                 <Field tone="green" label={`${t.deploymentPerStore} (K)`} step="0.5" min="0" {...bind('deploymentPerStore')} />
+                <Field tone="green" label={t.pocMonths} step="1" min="0" {...bind('pocMonths')} />
+                <Field tone="green" label={t.rolloutMonths} step="1" min="1" {...bind('rolloutMonths')} />
                 <label className="flex flex-col justify-between text-sm font-medium text-green-700">
                   <span className="mb-1">{t.country}</span>
                   <select
@@ -330,7 +332,7 @@ export default function App() {
                   <Clock className="h-5 w-5 shrink-0 text-blue-600" />
                   <h3 className="font-semibold text-blue-800">{t.paybackPeriod}</h3>
                 </div>
-                <div className="text-2xl font-bold text-blue-600">{paybackShort}</div>
+                <div className="text-2xl font-bold text-blue-600">{paybackText}</div>
               </div>
               <div className="rounded-lg bg-purple-50 p-4">
                 <div className="mb-2 flex items-center gap-2">
@@ -357,13 +359,51 @@ export default function App() {
               <h3 className="mb-3 font-semibold text-indigo-800">{t.investmentSummary}</h3>
               <div className="space-y-2 text-sm">
                 <Row label={t.totalPocInvestment} value={money(r.totalPocInvestment)} labelClass="text-indigo-700" />
-                <Row label={t.yearOneDeployment} value={money(r.annualDeploymentCost)} labelClass="text-indigo-700" />
+                <Row label={t.yearOneDeployment} value={money(r.yearOneDeployment)} labelClass="text-indigo-700" />
                 <Row label={t.yearOneInvestment} value={money(r.yearOneInvestment)} className="border-t border-indigo-200 pt-2" labelClass="font-semibold text-indigo-800" valueClass="font-bold text-indigo-800" />
                 <Row label={npvLabel} value={money(r.fiveYearNPV)} labelClass="text-indigo-700" valueClass="font-bold text-indigo-800" />
               </div>
             </div>
           </section>
         </div>
+
+        <section className="p-4 pt-0 sm:p-6 sm:pt-0">
+          <div className="rounded-lg bg-blue-50 p-4">
+            <h2 className="mb-1 text-lg font-semibold text-blue-900">{t.rolloutPlan}</h2>
+            <p className="mb-3 text-sm text-blue-900/80">{t.rolloutNote}</p>
+            <table className="w-full text-right text-xs tabular-nums text-gray-800 sm:text-sm">
+              <thead>
+                <tr className="border-b border-blue-200 align-bottom text-blue-900">
+                  <th className="py-2 text-left font-semibold">{t.monthLabel}</th>
+                  <th className="py-2 pl-2 font-semibold">{t.storesLive}</th>
+                  <th className="py-2 pl-2 font-semibold">{t.savings}</th>
+                  <th className="py-2 pl-2 font-semibold">{t.costs}</th>
+                  <th className="py-2 pl-2 font-semibold">{t.cumulative}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {r.yearOne.map((m) => (
+                  <tr key={m.month} className="border-b border-blue-100">
+                    <td className="py-1.5 text-left">{m.month}</td>
+                    <td className="py-1.5 pl-2">{m.isPoc ? 'PoC' : m.stores}</td>
+                    <td className="py-1.5 pl-2">{money(m.savings)}</td>
+                    <td className="py-1.5 pl-2">{money(m.cost)}</td>
+                    <td className={`py-1.5 pl-2 font-semibold ${m.cumulative < 0 ? 'text-red-700' : 'text-green-700'}`}>{money(m.cumulative)}</td>
+                  </tr>
+                ))}
+              </tbody>
+              <tfoot>
+                <tr className="font-bold text-blue-900">
+                  <td className="pt-2 text-left">{t.yearOneTotal}</td>
+                  <td className="pt-2 pl-2">{r.yearOne.at(-1).stores}</td>
+                  <td className="pt-2 pl-2">{money(r.yearOneSavings)}</td>
+                  <td className="pt-2 pl-2">{money(r.yearOneInvestment)}</td>
+                  <td className="pt-2 pl-2">{money(r.yearOneSavings - r.yearOneInvestment)}</td>
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+        </section>
 
         <footer className="border-t bg-gray-100 p-6 text-center">
           <h2 className="mb-2 text-lg font-semibold text-gray-800">{t.executiveSummary}</h2>
