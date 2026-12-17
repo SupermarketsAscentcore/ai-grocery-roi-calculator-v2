@@ -40,7 +40,7 @@ Each category has its share of perishable sales, cost of goods, share thrown awa
 - Discount loss = price cut on goods sold off near expiry.
 - Goods taken back by suppliers still count as a loss, because suppliers add them to their prices. They produce savings only through the discounted sale and the share won back in lower prices.
 - Savings = part of the waste sold at a discount instead, plus smaller discounts.
-- Stockout recovery counts as gross profit, not sales.
+- Stockout recovery = sales lost to stockouts x share recovered, counted as gross profit, not sales. Sources are in `src/calculate.js`.
 
 ## Year 1 investment, ROI and payback
 
