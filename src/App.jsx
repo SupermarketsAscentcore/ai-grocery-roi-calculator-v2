@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Calculator, Clock, DollarSign, Globe, Target, TrendingUp } from 'lucide-react';
-import { calculate, defaultInputs } from './calculate.js';
+import { calculate, categoryKeys, defaultCategories, defaultInputs } from './calculate.js';
 import { OTHER, countryCodes, countryForCurrency, suggestedRate } from './countries.js';
 import { formatCurrency, formatPercent, markets } from './format.js';
 import { translations } from './translations.js';
@@ -43,16 +43,33 @@ function Stat({ label, value, valueClass = 'text-gray-800' }) {
   );
 }
 
+const categoryFields = ['share', 'cost', 'waste', 'returned', 'lastDays', 'discount'];
+const lossFields = ['wasteLoss', 'discountLoss', 'totalLoss'];
+const categoryGrid = 'gap-3 lg:grid-cols-[1.4fr_repeat(6,1fr)_repeat(3,1fr)]';
+
+function LossCell({ label, value, strong }) {
+  return (
+    <div className="flex items-baseline justify-between gap-2 last:col-span-2 lg:block lg:text-right lg:last:col-span-1">
+      <span className="text-xs font-normal text-gray-600 lg:hidden">{label}</span>
+      <span className={strong ? 'font-bold text-red-700' : 'text-red-700'}>{value}</span>
+    </div>
+  );
+}
+
+// Optional starting figures for one customer, set only in private copies of the page.
+const preset = globalThis.CALCULATOR_PRESET ?? {};
+
 const selectStyle = 'rounded border border-blue-500 bg-blue-700 px-2 py-1 text-sm text-white';
 
 export default function App() {
   const [language, setLanguage] = useState('en');
   const [currency, setCurrency] = useState('USD');
-  const [country, setCountry] = useState('US');
-  const [inputs, setInputs] = useState(defaultInputs);
+  const [country, setCountry] = useState(preset.country ?? 'US');
+  const [inputs, setInputs] = useState({ ...defaultInputs, ...preset.inputs });
+  const [categories, setCategories] = useState(preset.categories ?? defaultCategories);
 
   const t = translations[language];
-  const r = calculate(inputs);
+  const r = calculate(inputs, categories);
   const money = (value) => formatCurrency(value, currency, language);
   const percent = (value) => formatPercent(value, t.notAvailable);
 
@@ -105,17 +122,24 @@ export default function App() {
     .replace('{loss}', () => money(-r.currentNetProfit))
     .replace('{profit}', () => money(r.newNetProfit));
 
+  const bindCategory = (key, name) => ({
+    'aria-label': `${t[key]}: ${t[name]}`,
+    value: categories[key][name],
+    onChange: (e) =>
+      setCategories((prev) => ({ ...prev, [key]: { ...prev[key], [name]: e.target.value } })),
+  });
+
   const paysBack = r.paybackMonths !== null;
-  const underOneMonth = paysBack && r.paybackMonths > 0 && r.paybackMonths < 1;
-  const months = `${Math.round(r.paybackMonths)} ${t.months}`;
-  const paybackShort = !paysBack ? t.notAvailable : underOneMonth ? `<1 ${t.months}` : months;
+  const paybackText = paysBack
+    ? `${r.paybackMonths} ${r.paybackMonths === 1 ? t.month : t.months}`
+    : t.notAvailable;
 
   const summary = paysBack
     ? t.executiveSummaryText
         .replace('{investment}', () => money(r.yearOneInvestment))
         .replace('{benefit}', () => money(r.netAnnualBenefit))
         .replace('{improvement}', () => improvement)
-        .replace('{payback}', () => (underOneMonth ? t.lessThanOneMonth : months))
+        .replace('{payback}', () => paybackText)
     : t.noPaybackText;
 
   return (
@@ -159,30 +183,78 @@ export default function App() {
           </div>
         </header>
 
+        <div className="space-y-6 p-4 pb-0 sm:p-6 sm:pb-0">
+          <section className="rounded-lg bg-gray-50 p-4">
+            <h2 className="mb-3 text-lg font-semibold text-gray-700">{t.companyProfile}</h2>
+            <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+              <Field label={`${t.annualGrossRevenue} (M)`} step="1" min="0" {...bind('grossRevenue')} />
+              <Field label={t.currentNetMargin} step="0.1" {...bind('netMargin')} />
+              <Field label={t.perishablesPercent} step="1" min="0" max="100" {...bind('perishablePercentage')} />
+              <Field label={t.numberOfStores} step="1" min="1" {...bind('numberOfStores')} />
+            </div>
+          </section>
+
+          <section className="rounded-lg bg-red-50 p-4">
+            <h2 className="mb-1 text-lg font-semibold text-red-900">{t.lossesByCategory}</h2>
+            <p className="mb-4 text-sm text-red-900/80">{t.typicalNote}</p>
+
+            <div className={`${categoryGrid} hidden items-end border-b border-red-200 pb-2 text-xs font-medium text-red-900 lg:grid`}>
+              <span>{t.category}</span>
+              {categoryFields.map((name) => <span key={name}>{t[name]}</span>)}
+              {lossFields.map((name) => <span key={name} className="text-right">{t[name]}</span>)}
+            </div>
+
+            {categoryKeys.map((key) => (
+              <div key={key} className={`${categoryGrid} grid grid-cols-2 items-end border-b border-red-200 py-3 lg:items-center`}>
+                <h3 className="col-span-2 font-semibold text-gray-800 lg:col-span-1 lg:text-sm">{t[key]}</h3>
+                {categoryFields.map((name) => (
+                  <div key={name}>
+                    <span aria-hidden="true" className="mb-1 block text-xs text-gray-600 lg:hidden">{t[name]}</span>
+                    <input
+                      type="number"
+                      min="0"
+                      max="100"
+                      step={name === 'waste' || name === 'lastDays' ? '0.1' : '1'}
+                      className="w-full rounded-md border border-red-200 bg-white px-2 py-2 text-gray-900 focus:outline-none focus:ring-2 focus:ring-red-400"
+                      {...bindCategory(key, name)}
+                    />
+                  </div>
+                ))}
+                {lossFields.map((name) => (
+                  <LossCell key={name} label={t[name]} value={money(r.categories[key][name])} strong={name === 'totalLoss'} />
+                ))}
+              </div>
+            ))}
+
+            <div className={`${categoryGrid} grid grid-cols-2 items-center pt-3 font-semibold text-red-900`}>
+              <span className="col-span-2 lg:col-span-7">{t.total}</span>
+              {lossFields.map((name) => (
+                <LossCell key={name} label={t[name]} value={money(r[name])} strong />
+              ))}
+            </div>
+
+            {r.hiddenLoss > 0 && (
+              <p className="mt-3 text-sm text-red-900">{t.hiddenNote.replace('{value}', () => money(r.hiddenLoss))}</p>
+            )}
+
+            {Math.abs(r.shareTotal - 100) > 0.05 && (
+              <p role="status" className="mt-3 rounded bg-red-100 p-2 text-sm font-semibold text-red-800">
+                {t.shareWarning.replace('{total}', () => String(Math.round(r.shareTotal * 10) / 10))}
+              </p>
+            )}
+          </section>
+        </div>
+
         <div className="grid grid-cols-1 gap-6 p-4 sm:p-6 lg:grid-cols-2">
           <section className="space-y-6">
             <h2 className="border-b pb-2 text-xl font-semibold text-gray-800">{t.customerInputs}</h2>
-
-            <div className="rounded-lg bg-gray-50 p-4">
-              <h3 className="mb-3 font-semibold text-gray-700">{t.companyProfile}</h3>
-              <div className="grid grid-cols-2 gap-4">
-                <Field label={`${t.annualGrossRevenue} (M)`} step="0.1" min="0" {...bind('grossRevenue')} />
-                <Field label={t.currentNetMargin} step="0.1" {...bind('netMargin')} />
-                <Field label={t.perishablesPercent} step="1" min="0" max="100" {...bind('perishablePercentage')} />
-                <Field label={t.numberOfStores} step="1" min="1" {...bind('numberOfStores')} />
-              </div>
-            </div>
-
-            <div className="rounded-lg bg-gray-50 p-4">
-              <h3 className="mb-3 font-semibold text-gray-700">{t.currentOperations}</h3>
-              <Field label={t.currentWasteRate} step="0.5" min="0" max="50" {...bind('currentWasteRate')} />
-            </div>
 
             <div className="rounded-lg bg-blue-50 p-4">
               <h3 className="mb-3 font-semibold text-blue-800">{t.aiImpactProjections}</h3>
               <div className="grid grid-cols-2 gap-4">
                 <Field tone="blue" label={t.wasteReduction} step="1" min="0" max="100" {...bind('wasteReductionRate')} />
-                <Field tone="blue" label={t.marginImprovement} step="0.1" {...bind('marginImprovementRate')} />
+                <Field tone="blue" label={t.targetDiscount} step="1" min="0" max="100" {...bind('targetDiscount')} />
+                <Field tone="blue" label={t.supplierRecovery} step="5" min="0" max="100" {...bind('supplierRecovery')} />
                 <Field tone="blue" label={`${t.laborSavingsPerStore} (K)`} step="1" {...bind('laborSavingsPerStore')} />
                 <Field tone="blue" label={t.stockoutReduction} step="0.1" {...bind('stockoutReductionRate')} />
               </div>
@@ -191,8 +263,13 @@ export default function App() {
             <div className="rounded-lg bg-green-50 p-4">
               <h3 className="mb-3 font-semibold text-green-800">{t.investmentParameters}</h3>
               <div className="grid grid-cols-2 gap-4">
-                <Field tone="green" label={`${t.pocCostPerPhase} (K)`} step="5" min="0" {...bind('pocCostPerPhase')} />
+                <div className="col-span-2">
+                  <Field tone="green" label={`${t.pocCostPerPhase} (K)`} step="5" min="0" {...bind('pocCostPerPhase')} />
+                </div>
                 <Field tone="green" label={`${t.annualDeployment} (K)`} step="10" min="0" {...bind('annualDeploymentCost')} />
+                <Field tone="green" label={`${t.deploymentPerStore} (K)`} step="0.5" min="0" {...bind('deploymentPerStore')} />
+                <Field tone="green" label={t.pocMonths} step="1" min="0" {...bind('pocMonths')} />
+                <Field tone="green" label={t.rolloutMonths} step="1" min="1" {...bind('rolloutMonths')} />
                 <label className="flex flex-col justify-between text-sm font-medium text-green-700">
                   <span className="mb-1">{t.country}</span>
                   <select
@@ -213,10 +290,6 @@ export default function App() {
               </div>
               {country !== OTHER && <p className="mt-3 text-xs text-green-700">{t.discountRateHint}</p>}
             </div>
-          </section>
-
-          <section className="space-y-6">
-            <h2 className="border-b pb-2 text-xl font-semibold text-gray-800">{t.financialImpact}</h2>
 
             <div className="rounded-lg bg-gray-100 p-4">
               <h3 className="mb-3 font-semibold text-gray-700">{t.currentFinancialProfile}</h3>
@@ -224,9 +297,13 @@ export default function App() {
                 <Stat label={t.annualRevenue} value={money(r.grossRevenueValue)} />
                 <Stat label={t.currentNetProfit} value={money(r.currentNetProfit)} />
                 <Stat label={t.perishableRevenue} value={money(r.perishableRevenue)} />
-                <Stat label={t.annualFoodWaste} value={money(r.currentWasteValue)} valueClass="text-red-600" />
+                <Stat label={t.annualFoodWaste} value={money(r.totalLoss)} valueClass="text-red-600" />
               </div>
             </div>
+          </section>
+
+          <section className="space-y-6">
+            <h2 className="border-b pb-2 text-xl font-semibold text-gray-800">{t.financialImpact}</h2>
 
             <div className="rounded-lg bg-green-50 p-4 text-green-800">
               <h3 className="mb-3 flex items-center gap-2 font-semibold">
@@ -235,10 +312,10 @@ export default function App() {
               </h3>
               <div className="space-y-3">
                 {[
-                  [t.wasteReductionSavings, r.wasteReductionSavings],
-                  [t.marginImprovementLabel, r.marginImprovement],
+                  [t.wasteNow, r.wasteReductionSavings],
+                  [t.discountSavings, r.discountSavings],
                   [t.laborEfficiency, r.laborSavings],
-                  [t.stockoutReductionLabel, r.stockoutReduction],
+                  [t.stockoutProfit, r.stockoutReduction],
                 ].map(([label, value]) => (
                   <Row key={label} label={label} value={money(value)} labelClass="text-sm text-green-700" />
                 ))}
@@ -255,7 +332,7 @@ export default function App() {
                   <Clock className="h-5 w-5 shrink-0 text-blue-600" />
                   <h3 className="font-semibold text-blue-800">{t.paybackPeriod}</h3>
                 </div>
-                <div className="text-2xl font-bold text-blue-600">{paybackShort}</div>
+                <div className="text-2xl font-bold text-blue-600">{paybackText}</div>
               </div>
               <div className="rounded-lg bg-purple-50 p-4">
                 <div className="mb-2 flex items-center gap-2">
@@ -282,13 +359,51 @@ export default function App() {
               <h3 className="mb-3 font-semibold text-indigo-800">{t.investmentSummary}</h3>
               <div className="space-y-2 text-sm">
                 <Row label={t.totalPocInvestment} value={money(r.totalPocInvestment)} labelClass="text-indigo-700" />
-                <Row label={t.yearOneDeployment} value={money(r.annualDeploymentCost)} labelClass="text-indigo-700" />
+                <Row label={t.yearOneDeployment} value={money(r.yearOneDeployment)} labelClass="text-indigo-700" />
                 <Row label={t.yearOneInvestment} value={money(r.yearOneInvestment)} className="border-t border-indigo-200 pt-2" labelClass="font-semibold text-indigo-800" valueClass="font-bold text-indigo-800" />
                 <Row label={npvLabel} value={money(r.fiveYearNPV)} labelClass="text-indigo-700" valueClass="font-bold text-indigo-800" />
               </div>
             </div>
           </section>
         </div>
+
+        <section className="p-4 pt-0 sm:p-6 sm:pt-0">
+          <div className="rounded-lg bg-blue-50 p-4">
+            <h2 className="mb-1 text-lg font-semibold text-blue-900">{t.rolloutPlan}</h2>
+            <p className="mb-3 text-sm text-blue-900/80">{t.rolloutNote}</p>
+            <table className="w-full text-right text-xs tabular-nums text-gray-800 sm:text-sm">
+              <thead>
+                <tr className="border-b border-blue-200 align-bottom text-blue-900">
+                  <th className="py-2 text-left font-semibold">{t.monthLabel}</th>
+                  <th className="py-2 pl-2 font-semibold">{t.storesLive}</th>
+                  <th className="py-2 pl-2 font-semibold">{t.savings}</th>
+                  <th className="py-2 pl-2 font-semibold">{t.costs}</th>
+                  <th className="py-2 pl-2 font-semibold">{t.cumulative}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {r.yearOne.map((m) => (
+                  <tr key={m.month} className="border-b border-blue-100">
+                    <td className="py-1.5 text-left">{m.month}</td>
+                    <td className="py-1.5 pl-2">{m.isPoc ? 'PoC' : m.stores}</td>
+                    <td className="py-1.5 pl-2">{money(m.savings)}</td>
+                    <td className="py-1.5 pl-2">{money(m.cost)}</td>
+                    <td className={`py-1.5 pl-2 font-semibold ${m.cumulative < 0 ? 'text-red-700' : 'text-green-700'}`}>{money(m.cumulative)}</td>
+                  </tr>
+                ))}
+              </tbody>
+              <tfoot>
+                <tr className="font-bold text-blue-900">
+                  <td className="pt-2 text-left">{t.yearOneTotal}</td>
+                  <td className="pt-2 pl-2">{r.yearOne.at(-1).stores}</td>
+                  <td className="pt-2 pl-2">{money(r.yearOneSavings)}</td>
+                  <td className="pt-2 pl-2">{money(r.yearOneInvestment)}</td>
+                  <td className="pt-2 pl-2">{money(r.yearOneSavings - r.yearOneInvestment)}</td>
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+        </section>
 
         <footer className="border-t bg-gray-100 p-6 text-center">
           <h2 className="mb-2 text-lg font-semibold text-gray-800">{t.executiveSummary}</h2>
