@@ -32,11 +32,23 @@ npm test
 | `src/format.js` | Currencies, languages and number formatting |
 | `src/App.jsx` | Page layout |
 
+## Losses by category
+
+Each category has its share of perishable sales, cost of goods, share thrown away, share still unsold near expiry, and current discount. All are prefilled with typical values (sources in `src/calculate.js`).
+
+- Waste loss = goods thrown away, valued at cost.
+- Discount loss = price cut on goods sold off near expiry.
+- Goods taken back by suppliers still count as a loss, because suppliers add them to their prices. They produce savings only through the discounted sale and the share won back in lower prices.
+- Savings = part of the waste sold at a discount instead, plus smaller discounts.
+- Stockout recovery counts as gross profit, not sales.
+
 ## Year 1 investment, ROI and payback
 
-- Year 1 investment = PoC (2 phases) + annual deployment.
-- Year 1 ROI = (total annual benefit - year 1 investment) / year 1 investment.
-- Payback counts the PoC plus deployment, paid at the start of each year.
+- Annual deployment = central cost + cost per store x number of stores.
+- Rollout: after the PoC, stores are spread evenly over the rollout months. Each brings savings and its per-store cost from the month it goes live.
+- Year 1 investment = PoC (2 phases) + Year 1 deployment.
+- Year 1 ROI = (Year 1 savings - Year 1 investment) / Year 1 investment.
+- Payback = first month in which total savings cover total costs.
 
 ## 5-year NPV and discount rate
 
