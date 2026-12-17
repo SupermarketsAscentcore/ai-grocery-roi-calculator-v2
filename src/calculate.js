@@ -46,8 +46,19 @@ export function calculate(rawInputs) {
   const netAnnualBenefit = totalAnnualBenefit - annualDeploymentCost;
 
   const totalPocInvestment = i.pocCostPerPhase * 1000 * POC_PHASES;
-  const roi = ratio(netAnnualBenefit, totalPocInvestment);
+  // Everything the customer spends in the first year: PoC plus deployment.
+  const yearOneInvestment = totalPocInvestment + annualDeploymentCost;
+  const roi = ratio(totalAnnualBenefit - yearOneInvestment, yearOneInvestment);
   const improvement = ratio(netAnnualBenefit, currentNetProfit);
+
+  // Payback: PoC is paid at the start, deployment at the start of every year.
+  // It falls in the first year whose running benefit covers all costs so far.
+  let paybackMonths = null; // null = never pays back
+  if (netAnnualBenefit > 0) {
+    const paybackYear = Math.max(1, Math.ceil(totalPocInvestment / netAnnualBenefit));
+    const costsToDate = totalPocInvestment + annualDeploymentCost * paybackYear;
+    paybackMonths = costsToDate / (totalAnnualBenefit / 12);
+  }
 
   // PoC is paid up front; each year's net benefit (already after deployment
   // cost) arrives at year end and is discounted back to today.
@@ -68,9 +79,15 @@ export function calculate(rawInputs) {
     annualDeploymentCost,
     netAnnualBenefit,
     totalPocInvestment,
-    // null = the investment never pays back
-    paybackMonths: ratio(totalPocInvestment, netAnnualBenefit / 12),
+    yearOneInvestment,
+    paybackMonths,
     roiYear1: roi === null ? null : roi * 100,
+    // Share of a current loss that is removed; null when there is no loss,
+    // or when the loss is not reduced or is fully turned into a profit.
+    lossReduction:
+      currentNetProfit < 0 && netAnnualBenefit > 0 && currentNetProfit + netAnnualBenefit < 0
+        ? (netAnnualBenefit / -currentNetProfit) * 100
+        : null,
     netProfitImprovement: improvement === null ? null : improvement * 100,
     newNetProfit: currentNetProfit + netAnnualBenefit,
     fiveYearNPV,

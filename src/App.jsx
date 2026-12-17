@@ -87,6 +87,24 @@ export default function App() {
     onChange: (e) => setInputs((prev) => ({ ...prev, [name]: e.target.value })),
   });
 
+  // A percentage has no meaning when current profit is zero or negative, so show the amount.
+  const cutsLoss = r.lossReduction !== null;
+  const profitIncrease = cutsLoss
+    ? percent(r.lossReduction)
+    : r.netProfitImprovement === null
+      ? money(r.netAnnualBenefit)
+      : percent(r.netProfitImprovement);
+
+  const improvementText = cutsLoss
+    ? t.lossReductionText
+    : r.currentNetProfit < 0 && r.newNetProfit > 0
+      ? t.lossToProfitText
+      : t.profitIncreaseText;
+  const improvement = improvementText
+    .replace('{value}', () => profitIncrease)
+    .replace('{loss}', () => money(-r.currentNetProfit))
+    .replace('{profit}', () => money(r.newNetProfit));
+
   const paysBack = r.paybackMonths !== null;
   const underOneMonth = paysBack && r.paybackMonths > 0 && r.paybackMonths < 1;
   const months = `${Math.round(r.paybackMonths)} ${t.months}`;
@@ -94,9 +112,9 @@ export default function App() {
 
   const summary = paysBack
     ? t.executiveSummaryText
-        .replace('{investment}', () => money(r.totalPocInvestment))
+        .replace('{investment}', () => money(r.yearOneInvestment))
         .replace('{benefit}', () => money(r.netAnnualBenefit))
-        .replace('{improvement}', () => percent(r.netProfitImprovement))
+        .replace('{improvement}', () => improvement)
         .replace('{payback}', () => (underOneMonth ? t.lessThanOneMonth : months))
     : t.noPaybackText;
 
@@ -256,7 +274,7 @@ export default function App() {
               <div className="space-y-2">
                 <Row label={t.currentAnnualNetProfit} value={money(r.currentNetProfit)} labelClass="text-yellow-700" />
                 <Row label={t.newAnnualNetProfit} value={money(r.newNetProfit)} labelClass="text-yellow-700" />
-                <Row label={t.netProfitIncrease} value={percent(r.netProfitImprovement)} className="rounded bg-yellow-100 p-2 font-bold" valueClass="" />
+                <Row label={cutsLoss ? t.netLossReduction : t.netProfitIncrease} value={profitIncrease} className="rounded bg-yellow-100 p-2 font-bold" valueClass="" />
               </div>
             </div>
 
@@ -264,6 +282,8 @@ export default function App() {
               <h3 className="mb-3 font-semibold text-indigo-800">{t.investmentSummary}</h3>
               <div className="space-y-2 text-sm">
                 <Row label={t.totalPocInvestment} value={money(r.totalPocInvestment)} labelClass="text-indigo-700" />
+                <Row label={t.yearOneDeployment} value={money(r.annualDeploymentCost)} labelClass="text-indigo-700" />
+                <Row label={t.yearOneInvestment} value={money(r.yearOneInvestment)} className="border-t border-indigo-200 pt-2" labelClass="font-semibold text-indigo-800" valueClass="font-bold text-indigo-800" />
                 <Row label={npvLabel} value={money(r.fiveYearNPV)} labelClass="text-indigo-700" valueClass="font-bold text-indigo-800" />
               </div>
             </div>
